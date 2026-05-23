@@ -994,22 +994,20 @@ async def create_order(data: dict, background_tasks: BackgroundTasks, current_us
     return {"order": order, "message": "Order created successfully"}
 
 def _can_edit_order(order: dict, user: dict) -> tuple[bool, str]:
-    """Role-based access check for editing orders.
-    Returns (allowed, reason_if_denied).
+    """Sync wrapper — kept for backwards compat with existing endpoints.
+    For team-scoped checks (SM/DM seeing ONLY their team's orders), use
+    `can_edit_order_strict` (async) from upgrades.py.
     """
     status = order.get("status", "")
     creator_role = order.get("created_by_role", "")
     creator_id = order.get("created_by", "")
     role = user["role"]
     uid = user["id"]
-    # Once shipped or delivered → LOCKED for everyone
-    if status in ("shipped", "delivered", "rejected", "cancelled"):
+    # Allow editing of pending/confirmed/shipped; only LOCK final states
+    if status in ("delivered", "rejected", "cancelled"):
         return False, f"Order is {status} — editing is locked"
-    if role == "admin":
-        return True, ""
-    if role == "inventory_manager":
-        # Can edit until they ship it (i.e. while status in pending/confirmed)
-        return True, ""
+    if role == "admin": return True, ""
+    if role == "inventory_manager": return True, ""
     if role in ("sales_manager", "assistant_sales_manager"):
         if creator_role in ("telecaller", "sales_manager", "assistant_sales_manager", "inhouse_telecaller"):
             return True, ""
@@ -1019,7 +1017,6 @@ def _can_edit_order(order: dict, user: dict) -> tuple[bool, str]:
             return True, ""
         return False, "District manager can only edit agent-team orders"
     if role in ("telecaller", "agent", "inhouse_telecaller"):
-        # Creators can edit only their OWN order AND only while still pending (not yet approved)
         if creator_id != uid:
             return False, "You can only edit orders you created"
         if status != "pending":
@@ -7145,6 +7142,23 @@ async def delete_collab_contact(cid: str, current_user: dict = Depends(get_curre
 # Register all routes (must be after every @api_router decorator above)
 app.include_router(api_router)
 
+# ============== UPGRADES MODULE (Phase 1-6 enhancements) ==============
+from upgrades import init_upgrades, start_scheduler as _start_upgrades_scheduler
+_upgrades_router = init_upgrades(
+    db=db,
+    get_current_user=get_current_user,
+    ROLE_COLLECTIONS=ROLE_COLLECTIONS,
+    COMPANY=COMPANY,
+    COMMISSION_RATES=COMMISSION_RATES,
+    EMERGENT_LLM_KEY=EMERGENT_LLM_KEY,
+    SMTP_EMAIL=SMTP_EMAIL,
+    SMTP_PASSWORD=SMTP_PASSWORD,
+    DELHIVERY_API_KEY=os.environ.get("DELHIVERY_API_KEY", ""),
+    DELHIVERY_BASE_URL=os.environ.get("DELHIVERY_BASE_URL", "https://track.delhivery.com"),
+)
+app.include_router(_upgrades_router)
+# ============== END UPGRADES ==============
+
 
 @app.on_event("startup")
 async def startup():
@@ -7218,6 +7232,11 @@ async def startup():
     await db.advances.create_index("status")
     await db.attendance.create_index("date")
     await db.audit_log.create_index("created_at")
+    # Start background scheduler (Delhivery sync + daily auto-emails)
+    try:
+        _start_upgrades_scheduler()
+    except Exception as _e:
+        logger.error(f"upgrades scheduler: {_e}")
     logger.info("Celesta Glow CRM ready!")
 
 @app.on_event("shutdown")

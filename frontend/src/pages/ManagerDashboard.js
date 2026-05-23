@@ -20,6 +20,8 @@ import GlobalSearch from "../components/GlobalSearch";
 import TeamActivityPanel from "../components/TeamActivityPanel";
 import TeamGroupsPanel from "../components/TeamGroupsPanel";
 import DelhiveryShipActions from "../components/DelhiveryShipActions";
+import OrdersPanel from "../components/OrdersPanel";
+import DailyReportButton from "../components/DailyReportButton";
 
 const API = "/api";
 
@@ -184,6 +186,7 @@ export default function ManagerDashboard() {
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
           <div><h1 className="font-heading text-2xl font-medium text-[#2C3531]">Celesta <span className="text-[#3B5249] font-semibold">Glow</span></h1><p className="text-xs text-[#59615D] uppercase tracking-[0.15em]">District Manager - {user.name}</p></div>
           <div className="flex items-center gap-2">
+            <DailyReportButton />
             <AttendanceCheckIn />
             <Button variant="outline" onClick={logout} className="rounded-full border-[#E5E3DB]" data-testid="logout-btn"><LogOut className="w-4 h-4 mr-2" />Logout</Button>
           </div>
@@ -248,25 +251,9 @@ export default function ManagerDashboard() {
           </TabsList>
           <TabsContent value="activity" className="animate-fade-in"><TeamActivityPanel /></TabsContent>
           <TabsContent value="groups" className="animate-fade-in"><TeamGroupsPanel candidates={agents} candidateLabel="Agents" /></TabsContent>
-          <TabsContent value="orders" className="animate-fade-in"><div className="bg-white rounded-2xl border border-[#E5E3DB] p-5">
-            <h3 className="font-heading text-lg font-medium mb-4">Orders ({pendingOrders.length} pending, {confirmedOrders.length} to ship)</h3>
-            {filteredOrders.length===0?<div className="p-10 text-center text-[#59615D]">No orders</div>:
-            <div className="space-y-3">{filteredOrders.map(o=>(<div key={o.id} className="border border-[#E5E3DB] rounded-xl p-4" data-testid={`order-${o.id}`}>
-              <div className="flex flex-col sm:flex-row justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap"><p className="font-mono text-xs font-medium">{o.id}</p><Badge className={`text-[9px] whitespace-nowrap ${o.status==="delivered"?"bg-green-100 text-green-800":o.status==="shipped"?"bg-blue-100 text-blue-800":o.status==="confirmed"?"bg-emerald-100 text-emerald-800":o.status==="pending"?"bg-yellow-100 text-yellow-800":"bg-red-100 text-red-800"}`}>{o.status?.toUpperCase()}</Badge></div>
-                  <p className="font-medium text-sm mt-1">{o.customer_name} | {o.customer_phone}</p>
-                  <p className="text-xs text-[#59615D]">{o.customer_address}</p>
-                  {o.items?.map((item,idx)=>(<p key={idx} className="text-xs text-[#59615D]">{item.product_name} x{item.quantity} = Rs.{item.price*item.quantity}</p>))}
-                  <p className="font-heading font-semibold text-[#3B5249] mt-1">Total: Rs.{o.total_amount} <span className="font-normal text-xs text-[#59615D]">({o.payment_type}) | By: {o.created_by_name || "—"}</span></p>
-                </div>
-                <div className="flex flex-wrap gap-2 items-start">
-                  {o.status==="pending"&&<><Button size="sm" className="rounded-full text-xs bg-[#6B8E6B] text-white h-7" onClick={()=>approveOrder(o.id)} data-testid={`approve-${o.id}`}><Check className="w-3 h-3 mr-1"/>Approve</Button><Button size="sm" variant="outline" className="rounded-full text-xs h-7 text-red-500" onClick={()=>rejectOrder(o.id)}><X className="w-3 h-3"/></Button></>}
-                  <DelhiveryShipActions order={o} role="district_manager" onChange={fetchData} compact />
-                </div>
-              </div>
-            </div>))}</div>}
-          </div></TabsContent>
+          <TabsContent value="orders" className="animate-fade-in">
+            <OrdersPanel role="district_manager" />
+          </TabsContent>
           <TabsContent value="agents" className="animate-fade-in"><div className="bg-white rounded-2xl border border-[#E5E3DB] p-5"><div className="flex justify-between items-center mb-4"><h3 className="font-heading text-lg font-medium">Agents ({agents.length})</h3><Button size="sm" className="rounded-full bg-[#3B5249] text-white" onClick={()=>setShowAddAgent(true)} data-testid="add-agent-btn"><Plus className="w-4 h-4 mr-1"/>Add Agent</Button></div>
             <div className="space-y-3">{agents.map(a=>(<div key={a.id} className="border border-[#E5E3DB] rounded-xl p-4" data-testid={`agent-${a.id}`}>
               <div className="flex justify-between items-start">

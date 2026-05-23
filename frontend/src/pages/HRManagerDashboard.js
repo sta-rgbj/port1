@@ -18,6 +18,8 @@ import AttendanceCheckIn from "../components/AttendanceCheckIn";
 import NotificationBell from "../components/NotificationBell";
 import GlobalSearch from "../components/GlobalSearch";
 import DocumentTemplatesEditor from "../components/DocumentTemplatesEditor";
+import HrEfficiencyPanel from "../components/HrEfficiencyPanel";
+import DailyReportButton from "../components/DailyReportButton";
 
 const API = "/api";
 const MONTHS = [{v:"1",l:"Jan"},{v:"2",l:"Feb"},{v:"3",l:"Mar"},{v:"4",l:"Apr"},{v:"5",l:"May"},{v:"6",l:"Jun"},{v:"7",l:"Jul"},{v:"8",l:"Aug"},{v:"9",l:"Sep"},{v:"10",l:"Oct"},{v:"11",l:"Nov"},{v:"12",l:"Dec"}];
@@ -389,6 +391,7 @@ export default function HRManagerDashboard() {
           <div><h1 className="font-heading text-xl sm:text-2xl font-medium text-[#2C3531]">Celesta <span className="text-[#3B5249] font-semibold">Glow</span></h1><p className="text-xs text-[#59615D] uppercase tracking-[0.15em]">HR Manager - {user.name}</p></div>
           <div className="flex items-center gap-2">
             <GlobalSearch />
+            <DailyReportButton />
             <NotificationBell />
             <AttendanceCheckIn />
             <Button variant="outline" onClick={logout} className="rounded-full border-[#E5E3DB] text-sm" data-testid="logout-btn"><LogOut className="w-4 h-4 mr-1"/>Logout</Button>
@@ -936,7 +939,7 @@ export default function HRManagerDashboard() {
           </div></TabsContent>
 
           {/* TASK SHEETS */}
-          <TabsContent value="efficiency"><EmployeeEfficiency /></TabsContent>
+          <TabsContent value="efficiency"><HrEfficiencyPanel /></TabsContent>
 
           <TabsContent value="mysheet"><DailyTaskSheet titleSuffix="HR Manager" /></TabsContent>
 

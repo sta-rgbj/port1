@@ -17,6 +17,11 @@ import AdminCallLogs from "../components/AdminCallLogs";
 import OrderEditDialog from "../components/OrderEditDialog";
 import MonthFilter, { filterByMonth } from "../components/MonthFilter";
 import DelhiveryShipActions from "../components/DelhiveryShipActions";
+import OrdersPanel from "../components/OrdersPanel";
+import DailyReportButton from "../components/DailyReportButton";
+import AdminEmployeesPanel from "../components/AdminEmployeesPanel";
+import ForecastChart from "../components/ForecastChart";
+import HrEfficiencyPanel from "../components/HrEfficiencyPanel";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 
 const API = "/api";
@@ -330,7 +335,7 @@ export default function AdminCRMPanel() {
       <div className="sticky top-0 z-40 backdrop-blur-xl bg-[#F9F8F6]/80 border-b border-[#E5E3DB]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
           <div><h1 className="font-heading text-xl sm:text-2xl font-medium text-[#2C3531]">Celesta <span className="text-[#3B5249] font-semibold">Glow</span></h1><p className="text-xs text-[#59615D] uppercase tracking-[0.15em]">Admin Control</p></div>
-          <div className="flex items-center gap-2"><GlobalSearch /><NotificationBell /><Button variant="outline" onClick={logout} className="rounded-full border-[#E5E3DB] text-sm" data-testid="logout-btn"><LogOut className="w-4 h-4 mr-1"/>Logout</Button></div>
+          <div className="flex items-center gap-2"><GlobalSearch /><DailyReportButton /><NotificationBell /><Button variant="outline" onClick={logout} className="rounded-full border-[#E5E3DB] text-sm" data-testid="logout-btn"><LogOut className="w-4 h-4 mr-1"/>Logout</Button></div>
         </div>
       </div>
       {resetStatus?.pending && (
@@ -355,7 +360,7 @@ export default function AdminCRMPanel() {
 
         <Tabs defaultValue="users" className="space-y-4">
           <TabsList className="bg-white border border-[#E5E3DB] rounded-full p-1 h-auto flex-wrap gap-0.5">
-            {[{v:"users",l:"Users"},{v:"products",l:"Products"},{v:"pnl",l:"P&L"},{v:"states",l:"States"},{v:"orders",l:"Orders"},{v:"leads",l:"Leads"},{v:"conversations",l:"Conversations"},{v:"finance",l:"Finance"},{v:"commissions",l:"Commission"},{v:"funds",l:"Funds"},{v:"expenses",l:"Expenses"},{v:"payroll",l:"Payroll"},{v:"instructions",l:"Instructions"},{v:"hr",l:"HR"},{v:"invest",l:"Invest"},{v:"content",l:"Content"},{v:"audit",l:"Audit"}].map(t=>(
+            {[{v:"users",l:"Users"},{v:"employees",l:"👥 Employees"},{v:"efficiency",l:"⚡ Efficiency"},{v:"forecast",l:"📈 Forecast"},{v:"products",l:"Products"},{v:"pnl",l:"P&L"},{v:"states",l:"States"},{v:"orders",l:"Orders"},{v:"leads",l:"Leads"},{v:"conversations",l:"Conversations"},{v:"finance",l:"Finance"},{v:"commissions",l:"Commission"},{v:"funds",l:"Funds"},{v:"expenses",l:"Expenses"},{v:"payroll",l:"Payroll"},{v:"instructions",l:"Instructions"},{v:"hr",l:"HR"},{v:"invest",l:"Invest"},{v:"content",l:"Content"},{v:"audit",l:"Audit"}].map(t=>(
               <TabsTrigger key={t.v} value={t.v} className="rounded-full text-[11px] data-[state=active]:bg-[#3B5249] data-[state=active]:text-white px-2.5 py-1.5" data-testid={`admin-tab-${t.v}`}>{t.l}</TabsTrigger>
             ))}
           </TabsList>
@@ -518,52 +523,16 @@ export default function AdminCRMPanel() {
           </div></TabsContent>
 
           {/* ORDERS TAB — full workflow */}
-          <TabsContent value="orders"><div className="bg-white rounded-xl border border-[#E5E3DB] p-4 sm:p-5">
-            <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-              <h3 className="font-heading text-lg font-medium">Orders</h3>
-              <Button size="sm" className="rounded-full bg-[#3B5249] text-white" onClick={()=>setShowOrderDlg(true)} data-testid="admin-create-order-btn"><Plus className="w-4 h-4 mr-1"/>Create Order</Button>
-            </div>
-            <MonthFilter month={genMonth} year={genYear} day={genDay} onMonthChange={setGenMonth} onYearChange={setGenYear} onDayChange={setGenDay}/>
-            {(() => {
-              const list = filterByMonth(orders||[], genMonth, genYear, "created_at", genDay).filter(o=>!search||o.customer_name?.toLowerCase().includes(search.toLowerCase())||o.id?.includes(search));
-              const totalRev = list.filter(o=>o.status==="delivered").reduce((s,o)=>s+(Number(o.total_amount)||0),0);
-              return (
-                <>
-                  <div className="grid grid-cols-3 gap-2 mb-3">
-                    <div className="bg-[#F9F8F6] rounded-xl p-3"><p className="text-[9px] uppercase text-[#59615D]">Orders</p><p className="font-heading font-semibold">{list.length}</p></div>
-                    <div className="bg-[#F9F8F6] rounded-xl p-3"><p className="text-[9px] uppercase text-[#59615D]">Delivered Revenue</p><p className="font-heading font-semibold text-[#3B5249]">Rs.{totalRev.toLocaleString()}</p></div>
-                    <div className="bg-[#F9F8F6] rounded-xl p-3"><p className="text-[9px] uppercase text-[#59615D]">Pending</p><p className="font-heading font-semibold">{list.filter(o=>o.status==="pending").length}</p></div>
-                  </div>
-                  {list.length===0?<p className="text-center py-8 text-[#59615D] text-sm">No orders match the selected filters</p>:
-                  <div className="space-y-3">{list.map(o=>(
-              <div key={o.id} className="border border-[#E5E3DB] rounded-xl p-4" data-testid={`order-${o.id}`}>
-                <div className="flex flex-col sm:flex-row justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className="font-mono text-xs font-medium">{o.id}</p>
-                      <Badge className={`text-[9px] whitespace-nowrap ${o.status==="delivered"?"bg-green-100 text-green-800":o.status==="shipped"?"bg-blue-100 text-blue-800":o.status==="confirmed"?"bg-emerald-100 text-emerald-800":o.status==="pending"?"bg-yellow-100 text-yellow-800":"bg-red-100 text-red-800"}`}>{o.status?.toUpperCase()}</Badge>
-                    </div>
-                    <p className="font-medium text-sm mt-1">{o.customer_name}</p>
-                    <p className="text-xs text-[#59615D]">{o.customer_phone} | {o.customer_address}</p>
-                    {o.items?.map((item,idx)=>(<p key={idx} className="text-xs text-[#59615D]">{item.product_name} x{item.quantity} = Rs.{item.price*item.quantity}</p>))}
-                    <p className="font-heading font-semibold text-[#3B5249] mt-1">Total: Rs.{o.total_amount} <span className="font-normal text-xs text-[#59615D]">({o.payment_type})</span></p>
-                    <p className="text-[10px] text-[#59615D] mt-1">By: {o.created_by_name || o.created_by_role || "—"} | {o.created_at?.slice(0,10)}</p>
-                  </div>
-                  <div className="flex flex-wrap gap-2 items-start">
-                    {!["shipped","delivered","rejected","cancelled"].includes(o.status) && <Button size="sm" variant="outline" className="rounded-full text-xs h-7" onClick={()=>setEditOrder(o)} data-testid={`edit-order-${o.id}`}>✏️ Edit</Button>}
-                    {o.status==="pending"&&<><Button size="sm" className="rounded-full text-xs bg-[#6B8E6B] text-white h-7" onClick={async()=>{try{await axios.put(`${API}/orders/${o.id}/approve`);toast.success("Approved!");fetchData();}catch(e){toast.error(e.response?.data?.detail||"Failed");}}} data-testid={`approve-order-${o.id}`}><Check className="w-3 h-3 mr-1"/>Approve</Button><Button size="sm" variant="outline" className="rounded-full text-xs h-7 text-red-500" onClick={async()=>{try{await axios.put(`${API}/orders/${o.id}/reject`,{reason:"Rejected"});toast.success("Rejected");fetchData();}catch{toast.error("Failed");}}}><X className="w-3 h-3"/></Button></>}
-                    {o.status==="confirmed"&&<Button size="sm" className="rounded-full text-xs bg-[#3B5249] text-white h-7" onClick={async()=>{try{await axios.put(`${API}/orders/${o.id}/ship-and-deliver`);toast.success("Delivered! Commission credited");fetchData();}catch(e){toast.error(e.response?.data?.detail||"Failed");}}} data-testid={`deliver-${o.id}`}><Check className="w-3 h-3 mr-1"/>Delivered</Button>}
-                    <DelhiveryShipActions order={o} role="admin" onChange={fetchData} compact />
-                    {o.status==="shipped"&&<Button size="sm" className="rounded-full text-xs bg-[#3B5249] text-white h-7" onClick={async()=>{try{await axios.put(`${API}/orders/${o.id}/deliver`);toast.success("Delivered! Commission credited");fetchData();}catch(e){toast.error(e.response?.data?.detail||"Failed");}}} data-testid={`deliver-order-${o.id}`}><Check className="w-3 h-3 mr-1"/>Delivered</Button>}
-                    <Button size="sm" variant="ghost" className="rounded-full text-[10px] text-red-400 h-7" onClick={async()=>{const pw=prompt("Enter master password to delete order:");if(!pw)return;try{await axios.delete(`${API}/orders/${o.id}`,{data:{password:pw}});toast.success("Order deleted");fetchData();}catch(e){toast.error(e.response?.data?.detail||"Failed");}}} data-testid={`delete-order-${o.id}`}><X className="w-3 h-3"/></Button>
-                  </div>
-                </div>
-              </div>
-            ))}</div>}
-                </>
-              );
-            })()}
-          </div></TabsContent>
+          <TabsContent value="orders"><OrdersPanel role="admin" showCreateButton onCreateOrder={() => setShowOrderDlg(true)} /></TabsContent>
+
+          {/* EMPLOYEES TAB — Employee 360° */}
+          <TabsContent value="employees"><AdminEmployeesPanel /></TabsContent>
+
+          {/* EFFICIENCY TAB — HR-style efficiency for admin */}
+          <TabsContent value="efficiency"><HrEfficiencyPanel /></TabsContent>
+
+          {/* FORECAST TAB */}
+          <TabsContent value="forecast"><ForecastChart /></TabsContent>
 
           {/* LEADS TAB */}
           <TabsContent value="leads"><div className="bg-white rounded-xl border border-[#E5E3DB] overflow-x-auto"><div className="p-4 border-b border-[#E5E3DB] flex justify-between items-center flex-wrap gap-2"><h3 className="font-heading text-lg font-medium">Leads</h3></div>
