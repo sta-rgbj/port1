@@ -11,6 +11,12 @@ Clone https://github.com/shadnazar/HRM1.git and build a fast, full-featured CRM 
 ## Production
 - Deployed at https://portal.veegal.com (user-managed). Preview is the dev sandbox only.
 
+## Latest Session (May 2026 — Repo restore from GitHub)
+- Cloned https://github.com/shadnazar/Portal1.git into /app and matched live portal.veegal.com.
+- Installed backend (FastAPI + Motor + emergentintegrations) and frontend (React 19 + Craco) dependencies.
+- Restarted services via supervisor; backend seeded 20 users, products, regions, demo leads cleanly.
+- Verified admin login → /dashboard renders (all 20 users + 17 tabs visible) — matches the live site 1:1.
+
 ## Implemented (latest first)
 - **Feb 2026** — Enquiry-type routing (Orders / Business Collab / Influencer / Sales Opportunity):
   - **TC Add-Lead** dialog now stores **phone only** (customer name moved to first call). Lead defaults to name `"Unknown"` until captured.
