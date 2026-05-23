@@ -1028,7 +1028,9 @@ def _can_edit_order(order: dict, user: dict) -> tuple[bool, str]:
 async def edit_order(order_id: str, data: dict, current_user: dict = Depends(get_current_user)):
     order = await db.orders.find_one({"id": order_id}, {"_id": 0})
     if not order: raise HTTPException(status_code=404, detail="Order not found")
-    allowed, reason = _can_edit_order(order, current_user)
+    # Team-strict scope check (upgrades.py)
+    from upgrades import can_edit_order_strict
+    allowed, reason = await can_edit_order_strict(order, current_user)
     if not allowed:
         raise HTTPException(status_code=403, detail=reason)
     # Whitelist editable fields
