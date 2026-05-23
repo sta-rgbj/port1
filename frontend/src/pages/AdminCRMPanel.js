@@ -22,6 +22,13 @@ import DailyReportButton from "../components/DailyReportButton";
 import AdminEmployeesPanel from "../components/AdminEmployeesPanel";
 import ForecastChart from "../components/ForecastChart";
 import HrEfficiencyPanel from "../components/HrEfficiencyPanel";
+import DarkModeToggle from "../components/DarkModeToggle";
+import TotpSetupButton from "../components/TotpSetupButton";
+import LeadKanban from "../components/LeadKanban";
+import TrashView from "../components/TrashView";
+import CsvExportButton from "../components/CsvExportButton";
+import BulkLeadImportButton from "../components/BulkLeadImportButton";
+import CustomerHistoryModal from "../components/CustomerHistoryModal";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 
 const API = "/api";
@@ -335,7 +342,7 @@ export default function AdminCRMPanel() {
       <div className="sticky top-0 z-40 backdrop-blur-xl bg-[#F9F8F6]/80 border-b border-[#E5E3DB]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
           <div><h1 className="font-heading text-xl sm:text-2xl font-medium text-[#2C3531]">Celesta <span className="text-[#3B5249] font-semibold">Glow</span></h1><p className="text-xs text-[#59615D] uppercase tracking-[0.15em]">Admin Control</p></div>
-          <div className="flex items-center gap-2"><GlobalSearch /><DailyReportButton /><NotificationBell /><Button variant="outline" onClick={logout} className="rounded-full border-[#E5E3DB] text-sm" data-testid="logout-btn"><LogOut className="w-4 h-4 mr-1"/>Logout</Button></div>
+          <div className="flex items-center gap-2"><GlobalSearch /><DailyReportButton /><DarkModeToggle /><TotpSetupButton /><NotificationBell /><Button variant="outline" onClick={logout} className="rounded-full border-[#E5E3DB] text-sm" data-testid="logout-btn"><LogOut className="w-4 h-4 mr-1"/>Logout</Button></div>
         </div>
       </div>
       {resetStatus?.pending && (
@@ -360,7 +367,7 @@ export default function AdminCRMPanel() {
 
         <Tabs defaultValue="users" className="space-y-4">
           <TabsList className="bg-white border border-[#E5E3DB] rounded-full p-1 h-auto flex-wrap gap-0.5">
-            {[{v:"users",l:"Users"},{v:"employees",l:"👥 Employees"},{v:"efficiency",l:"⚡ Efficiency"},{v:"forecast",l:"📈 Forecast"},{v:"products",l:"Products"},{v:"pnl",l:"P&L"},{v:"states",l:"States"},{v:"orders",l:"Orders"},{v:"leads",l:"Leads"},{v:"conversations",l:"Conversations"},{v:"finance",l:"Finance"},{v:"commissions",l:"Commission"},{v:"funds",l:"Funds"},{v:"expenses",l:"Expenses"},{v:"payroll",l:"Payroll"},{v:"instructions",l:"Instructions"},{v:"hr",l:"HR"},{v:"invest",l:"Invest"},{v:"content",l:"Content"},{v:"audit",l:"Audit"}].map(t=>(
+            {[{v:"users",l:"Users"},{v:"employees",l:"👥 Employees"},{v:"efficiency",l:"⚡ Efficiency"},{v:"forecast",l:"📈 Forecast"},{v:"pipeline",l:"🔀 Pipeline"},{v:"products",l:"Products"},{v:"pnl",l:"P&L"},{v:"states",l:"States"},{v:"orders",l:"Orders"},{v:"leads",l:"Leads"},{v:"conversations",l:"Conversations"},{v:"finance",l:"Finance"},{v:"commissions",l:"Commission"},{v:"funds",l:"Funds"},{v:"expenses",l:"Expenses"},{v:"payroll",l:"Payroll"},{v:"instructions",l:"Instructions"},{v:"hr",l:"HR"},{v:"invest",l:"Invest"},{v:"content",l:"Content"},{v:"audit",l:"Audit"},{v:"trash",l:"🗑 Trash"}].map(t=>(
               <TabsTrigger key={t.v} value={t.v} className="rounded-full text-[11px] data-[state=active]:bg-[#3B5249] data-[state=active]:text-white px-2.5 py-1.5" data-testid={`admin-tab-${t.v}`}>{t.l}</TabsTrigger>
             ))}
           </TabsList>
@@ -533,6 +540,12 @@ export default function AdminCRMPanel() {
 
           {/* FORECAST TAB */}
           <TabsContent value="forecast"><ForecastChart /></TabsContent>
+
+          {/* PIPELINE TAB (Kanban) */}
+          <TabsContent value="pipeline"><LeadKanban /></TabsContent>
+
+          {/* TRASH TAB */}
+          <TabsContent value="trash"><TrashView /></TabsContent>
 
           {/* LEADS TAB */}
           <TabsContent value="leads"><div className="bg-white rounded-xl border border-[#E5E3DB] overflow-x-auto"><div className="p-4 border-b border-[#E5E3DB] flex justify-between items-center flex-wrap gap-2"><h3 className="font-heading text-lg font-medium">Leads</h3></div>

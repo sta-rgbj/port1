@@ -6,7 +6,7 @@ load_dotenv(ROOT_DIR / '.env')
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, UploadFile, File, Request, Response, BackgroundTasks
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
-import os, logging, uuid, json, bcrypt, jwt, requests, smtplib, asyncio
+import os, logging, uuid, json, bcrypt, jwt, requests, smtplib, asyncio, secrets
 from datetime import datetime, timezone, timedelta, date
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
@@ -26,7 +26,7 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-JWT_SECRET = os.environ.get('JWT_SECRET', 'default_jwt_secret')
+JWT_SECRET = os.environ.get('JWT_SECRET') or secrets.token_urlsafe(64)
 JWT_ALGORITHM = "HS256"
 SMTP_EMAIL = os.environ.get('SMTP_EMAIL', '')
 SMTP_PASSWORD = os.environ.get('SMTP_PASSWORD', '')
@@ -129,6 +129,14 @@ storage_key = None
 
 app = FastAPI(title="Celesta Glow CRM", version="3.0")
 api_router = APIRouter(prefix="/api")
+
+# Rate limiter (needs to exist before any @limiter.limit() decorator below)
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 # ==================== OBJECT STORAGE ====================
 def init_storage():
@@ -473,7 +481,8 @@ async def write_test_credentials():
 
 # ==================== AUTH ROUTES ====================
 @api_router.post("/auth/login")
-async def login(data: dict):
+@limiter.limit("10/minute")
+async def login(request: Request, data: dict):
     email = data.get("email", "").lower().strip()
     password = data.get("password", "")
     if not email or not password: raise HTTPException(status_code=400, detail="Email and password are required")
@@ -512,7 +521,7 @@ async def get_me(current_user: dict = Depends(get_current_user)):
 @api_router.post("/admin/assign-telecaller")
 async def assign_telecaller_to_sm(data: dict, current_user: dict = Depends(get_current_user)):
     """Assign one or multiple telecallers to a Sales Manager (admin / HOS only)."""
-    is_hos = bool(current_user.get('is_head_of_sales')) or (current_user.get('email','').lower() == 'habeebrahman@celestaglow.com')
+    is_hos = bool(current_user.get('is_head_of_sales'))
     if current_user['role'] != 'admin' and not is_hos:
         raise HTTPException(status_code=403, detail="Admin or Head of Sales only")
     tc_ids = data.get('telecaller_ids') or ([data['telecaller_id']] if data.get('telecaller_id') else [])
@@ -538,7 +547,7 @@ async def set_head_of_sales(sm_id: str, current_user: dict = Depends(get_current
 async def proxy_login(user_id: str, current_user: dict = Depends(get_current_user)):
     # Admin → any user · Head of Sales → any SM/ASM/TC · SM → their TCs only
     role = current_user.get('role')
-    is_head_of_sales = bool(current_user.get('is_head_of_sales')) or current_user.get('email','').lower() == 'habeebrahman@celestaglow.com'
+    is_head_of_sales = bool(current_user.get('is_head_of_sales'))
     if role != 'admin' and not is_head_of_sales and role != 'sales_manager':
         raise HTTPException(status_code=403, detail="Not allowed")
     for coll_name, target_role in AUTH_COLLECTIONS.items():
@@ -1131,6 +1140,12 @@ async def deliver_order(order_id: str, current_user: dict = Depends(get_current_
         await db.telecallers.update_one({"id": order['created_by']}, {"$inc": {"conversions": 1, "total_sales": order['total_amount']}})
     elif cr == 'agent':
         await db.agents.update_one({"id": order['created_by']}, {"$inc": {"total_sales": order['total_amount']}})
+    # Auto-deduct stock (Phase 2 #15)
+    try:
+        from phase2 import deduct_stock_for_order
+        await deduct_stock_for_order(order)
+    except Exception as _e:
+        logger.warning(f"stock deduct: {_e}")
     # Mark lead as delivered + set repeat/relationship windows if not yet set
     if order.get('lead_id'):
         today = date.today()
@@ -1271,7 +1286,7 @@ async def mark_paid(cid: str, data: dict, current_user: dict = Depends(get_curre
 @api_router.get("/telecallers/all")
 async def get_all_telecallers(current_user: dict = Depends(get_current_user)):
     """Admin / Head of Sales — full company TC roster (for assignment & switch panels)."""
-    is_hos = bool(current_user.get('is_head_of_sales')) or (current_user.get('email','').lower() == 'habeebrahman@celestaglow.com')
+    is_hos = bool(current_user.get('is_head_of_sales'))
     if current_user['role'] != 'admin' and not is_hos:
         raise HTTPException(status_code=403, detail="Admin or Head of Sales only")
     tcs = await db.telecallers.find({}, {"_id": 0, "password_hash": 0}).to_list(1000)
@@ -1399,7 +1414,7 @@ async def get_managers(current_user: dict = Depends(get_current_user)):
 @api_router.get("/sales-managers")
 async def get_sales_managers(current_user: dict = Depends(get_current_user)):
     # Admin / HR see everyone. Head of Sales sees all SMs (for proxy-login navigation).
-    is_hos = bool(current_user.get('is_head_of_sales')) or (current_user.get('email','').lower() == 'habeebrahman@celestaglow.com')
+    is_hos = bool(current_user.get('is_head_of_sales'))
     if current_user['role'] not in ('admin','hr_manager') and not is_hos:
         raise HTTPException(status_code=403)
     return {"sales_managers": await db.sales_managers.find({}, {"_id": 0, "password_hash": 0}).to_list(200)}
@@ -6956,7 +6971,10 @@ async def list_ai_usage(current_user: dict = Depends(get_current_user)):
         by_purpose[it.get("purpose", "generic")] = by_purpose.get(it.get("purpose", "generic"), 0) + 1
     return {"usage": items, "totals": by_purpose, "count": len(items)}
 
-app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=os.environ.get('CORS_ORIGINS','*').split(','), allow_methods=["*"], allow_headers=["*"])
+# CORS — whitelist production + preview domains; fallback to '*' only if explicitly set
+_cors = os.environ.get('CORS_ORIGINS', 'https://portal.veegal.com,https://veegal-stage.preview.emergentagent.com,http://localhost:3000').split(',')
+app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=[o.strip() for o in _cors if o.strip()],
+                   allow_methods=["*"], allow_headers=["*"])
 
 # ==================== DELHIVERY SHIPPING INTEGRATION ====================
 DELHIVERY_API_KEY = os.environ.get("DELHIVERY_API_KEY", "")
@@ -7161,6 +7179,16 @@ _upgrades_router = init_upgrades(
 app.include_router(_upgrades_router)
 # ============== END UPGRADES ==============
 
+# ============== PHASE 2 (P0-P3 improvements) ==============
+from phase2 import init_phase2, run_p0_migrations
+_phase2_router = init_phase2(
+    db=db, get_current_user=get_current_user,
+    ROLE_COLLECTIONS=ROLE_COLLECTIONS, COMPANY=COMPANY,
+    EMERGENT_LLM_KEY=EMERGENT_LLM_KEY,
+)
+app.include_router(_phase2_router)
+# ============== END PHASE 2 ==============
+
 
 @app.on_event("startup")
 async def startup():
@@ -7234,6 +7262,11 @@ async def startup():
     await db.advances.create_index("status")
     await db.attendance.create_index("date")
     await db.audit_log.create_index("created_at")
+    # Phase-2 P0 migrations: legacy collection consolidation, phone normalisation, unique commission index, text search indexes
+    try:
+        await run_p0_migrations()
+    except Exception as _e:
+        logger.error(f"P0 migrations: {_e}")
     # Start background scheduler (Delhivery sync + daily auto-emails)
     try:
         _start_upgrades_scheduler()

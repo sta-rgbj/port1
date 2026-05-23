@@ -19,6 +19,7 @@ const ContentDeveloperDashboard = React.lazy(() => import("@/pages/ContentDevelo
 const AssistantManagerDashboard = React.lazy(() => import("@/pages/AssistantManagerDashboard"));
 const InventoryManagerDashboard = React.lazy(() => import("@/pages/InventoryManagerDashboard"));
 const DigitalMarketingDashboard = React.lazy(() => import("@/pages/DigitalMarketingDashboard"));
+const LiveOpsWall = React.lazy(() => import("@/pages/LiveOpsWall"));
 
 const Loader = () => <div className="min-h-screen flex items-center justify-center bg-[#F9F8F6]"><div className="w-8 h-8 border-2 border-[#3B5249] border-t-transparent rounded-full animate-spin"/></div>;
 
@@ -51,14 +52,23 @@ function useHideBadge() {
   }, []);
 }
 
+function useDarkMode() {
+  React.useEffect(() => {
+    const t = localStorage.getItem("theme");
+    if (t === "dark") document.documentElement.classList.add("dark");
+  }, []);
+}
+
 function App() {
   useHideBadge();
+  useDarkMode();
   return (
     <BrowserRouter>
       <ImpersonationBanner />
       <Suspense fallback={<Loader />}>
       <Routes>
         <Route path="/login" element={<UniversalLogin />} />
+        <Route path="/live" element={<ProtectedRoute allowedRoles={["admin","sales_manager","district_manager","hr_manager","finance_manager"]}><LiveOpsWall /></ProtectedRoute>} />
         <Route path="/telecaller" element={<ProtectedRoute allowedRoles={["telecaller"]}><TelecallerDashboard /></ProtectedRoute>} />
         <Route path="/manager" element={<ProtectedRoute allowedRoles={["district_manager"]}><ManagerDashboard /></ProtectedRoute>} />
         <Route path="/agent" element={<ProtectedRoute allowedRoles={["agent"]}><AgentPortal /></ProtectedRoute>} />

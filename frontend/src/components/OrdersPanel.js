@@ -9,6 +9,9 @@ import { Edit2, ChevronLeft, ChevronRight } from "lucide-react";
 import OrderEditDialog from "./OrderEditDialog";
 import DelhiveryShipActions from "./DelhiveryShipActions";
 import LabelPrintButton, { BulkLabelButton } from "./LabelPrintButton";
+import GstInvoiceButton from "./GstInvoiceButton";
+import CsvExportButton from "./CsvExportButton";
+import CustomerHistoryModal from "./CustomerHistoryModal";
 
 const API = "/api";
 
@@ -42,6 +45,7 @@ export default function OrdersPanel({ role, showCreateButton, onCreateOrder }) {
   const [editing, setEditing] = useState(null);
   const [selected, setSelected] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [customerPhone, setCustomerPhone] = useState(null);
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -94,6 +98,7 @@ export default function OrdersPanel({ role, showCreateButton, onCreateOrder }) {
           <h3 className="font-heading text-lg font-medium">Orders <span className="text-sm text-[#59615D]">· {total} total</span></h3>
           <div className="flex items-center gap-2 flex-wrap">
             {selected.length > 0 && <BulkLabelButton orderIds={selected} compact />}
+            <CsvExportButton type="orders" compact filters={{ from: fromDate, to: toDate, status: status !== "all" ? status : undefined }} />
             {showCreateButton && onCreateOrder && <Button size="sm" className="rounded-full bg-[#3B5249] text-white text-xs h-8" onClick={onCreateOrder} data-testid="orders-create-btn">+ Create Order</Button>}
           </div>
         </div>
@@ -144,7 +149,7 @@ export default function OrdersPanel({ role, showCreateButton, onCreateOrder }) {
                           {o.awb_number && <Badge className="text-[9px] bg-purple-100 text-purple-800">AWB {o.awb_number}</Badge>}
                           <span className="text-[10px] text-[#59615D]">{(o.created_at || "").slice(0, 16).replace("T", " ")}</span>
                         </div>
-                        <p className="font-medium text-sm mt-1 truncate">{o.customer_name} | {o.customer_phone}</p>
+                        <p className="font-medium text-sm mt-1 truncate"><button onClick={() => setCustomerPhone(o.customer_phone)} className="hover:underline hover:text-[#A66E4E]" data-testid={`cust-${o.id}`}>{o.customer_name} | {o.customer_phone}</button></p>
                         <p className="text-xs text-[#59615D] truncate">{o.customer_address}{o.customer_city ? `, ${o.customer_city}` : ""}{o.customer_pincode ? ` - ${o.customer_pincode}` : ""}</p>
                         {(o.items || []).map((it, i) => (
                           <p key={i} className="text-xs text-[#59615D]">• {it.product_name || it.name} ×{it.quantity} = Rs.{(it.price || 0) * (it.quantity || 0)}</p>
@@ -155,6 +160,7 @@ export default function OrdersPanel({ role, showCreateButton, onCreateOrder }) {
                     <div className="flex gap-1.5 items-start flex-wrap">
                       {canEdit(o) && <Button size="sm" variant="outline" className="rounded-full text-[10px] h-7 px-2" onClick={() => setEditing(o)} data-testid={`edit-order-${o.id}`}><Edit2 className="w-3 h-3 mr-1" />Edit</Button>}
                       <LabelPrintButton orderId={o.id} compact />
+                      <GstInvoiceButton orderId={o.id} compact />
                       {o.status === "pending" && (role === "admin" || role === "sales_manager" || role === "district_manager") && <Button size="sm" className="rounded-full text-[10px] h-7 px-2 bg-[#6B8E6B] text-white" onClick={() => approveOrder(o.id)} data-testid={`approve-${o.id}`}>Approve</Button>}
                       <DelhiveryShipActions order={o} role={role} onChange={fetchOrders} compact />
                     </div>
@@ -201,6 +207,7 @@ export default function OrdersPanel({ role, showCreateButton, onCreateOrder }) {
           onSaved={() => { setEditing(null); fetchOrders(); }}
         />
       )}
+      {customerPhone && <CustomerHistoryModal phone={customerPhone} onClose={() => setCustomerPhone(null)} />}
     </div>
   );
 }
